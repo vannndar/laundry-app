@@ -19,9 +19,9 @@ export default function NewOrderPage() {
   const [items, setItems] = useState('');
   const [tipe, setTipe] = useState('CK');
   const [delivery, setDelivery] = useState(false);
-  const [berat, setBerat] = useState<number | ''>('');
-  const [harga, setHarga] = useState<number | ''>('');
-  const [promo, setPromo] = useState<number | ''>('');
+  const [berat, setBerat] = useState<number | null>(null);
+  const [harga, setHarga] = useState<number | null>(null);
+  const [promo, setPromo] = useState<number | null>(null);
   const [payment, setPayment] = useState('cash');
   const [cuciReq, setCuciReq] = useState(true);
   const [setrikaReq, setSetrikaReq] = useState(true);
@@ -75,13 +75,13 @@ export default function NewOrderPage() {
 
   // Auto calculate price whenever weight or type changes
   useEffect(() => {
-    if (berat !== '' && typeof berat === 'number' && berat > 0) {
+    if (berat !== null && berat > 0) {
       const rate = PRICE_RATES[tipe] || 0;
       const computed = berat * rate;
       setHarga(Number(computed.toFixed(0)));
       // if promo larger than price, reset promo
-      if (promo !== '' && typeof promo === 'number' && promo > computed) {
-        setPromo('');
+      if (promo !== null && promo > computed) {
+        setPromo(null);
       }
     }
   }, [berat, tipe]);
@@ -97,26 +97,24 @@ export default function NewOrderPage() {
     }
     const userId = data.user.id;
     // Validate weight and promo
-    if (berat === '' || berat <= 0) {
+    if (berat === null || berat <= 0) {
       setErrorMsg('Weight must be greater than 0');
       return;
     }
-    const numericHarga = typeof harga === 'string' ? parseFloat(harga) : harga;
-    const numericPromo = typeof promo === 'string' ? parseFloat(promo) : promo;
-    if (numericPromo && numericHarga && numericPromo > numericHarga) {
+    if (promo !== null && harga !== null && promo > harga) {
       setErrorMsg('Promo cannot exceed the price');
       return;
     }
     // Insert the new order into the database
     // Compute final price from harga and promo
-    const finalPrice = (numericHarga || 0) - (numericPromo || 0);
+    const finalPrice = (harga ?? 0) - (promo ?? 0);
     const { error } = await supabase.from('orders').insert({
       items,
       tipe,
       delivery,
-      berat: berat === '' ? null : berat,
-      harga: harga === '' ? null : numericHarga,
-      promo: promo === '' ? null : numericPromo,
+      berat,
+      harga,
+      promo,
       harga_akhir: finalPrice,
       payment,
       cuci_req: cuciReq,
@@ -130,9 +128,9 @@ export default function NewOrderPage() {
     } else {
       // Reset fields
       setItems('');
-      setBerat('');
-      setHarga('');
-      setPromo('');
+      setBerat(null);
+      setHarga(null);
+      setPromo(null);
       setIdCustomer('');
       // Redirect to the orders list
       router.push('/orders');
@@ -221,8 +219,8 @@ export default function NewOrderPage() {
             <input
               id="berat"
               type="number"
-              value={berat}
-              onChange={(e) => setBerat(e.target.value === '' ? '' : parseFloat(e.target.value))}
+              value={berat ?? ''}
+              onChange={(e) => setBerat(e.target.value === '' ? null : parseFloat(e.target.value))}
               min={0}
               step={0.1}
               placeholder="e.g. 2.5"
@@ -236,8 +234,8 @@ export default function NewOrderPage() {
             <input
               id="harga"
               type="number"
-              value={harga}
-              onChange={(e) => setHarga(e.target.value === '' ? '' : parseFloat(e.target.value))}
+              value={harga ?? ''}
+              onChange={(e) => setHarga(e.target.value === '' ? null : parseFloat(e.target.value))}
               min={0}
               step={1000}
               placeholder="Auto computed"
@@ -251,8 +249,8 @@ export default function NewOrderPage() {
             <input
               id="promo"
               type="number"
-              value={promo}
-              onChange={(e) => setPromo(e.target.value === '' ? '' : parseFloat(e.target.value))}
+              value={promo ?? ''}
+              onChange={(e) => setPromo(e.target.value === '' ? null : parseFloat(e.target.value))}
               min={0}
               step={1000}
               placeholder="e.g. 5000"
